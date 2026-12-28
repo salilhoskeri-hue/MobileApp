@@ -15,10 +15,12 @@ class SupplyRepository(
     private val products = db.productDao()
     private val shipments = db.shipmentDao()
     private val movements = db.stockMovementDao()
+    private val quotes = db.quoteDao()
 
     val allSuppliers: Flow<List<Supplier>> = suppliers.observeAll()
     val allProducts: Flow<List<Product>> = products.observeAll()
     val allShipments: Flow<List<ShipmentDetails>> = shipments.observeAllDetails()
+    val allComparisons: Flow<List<ComparisonDetails>> = quotes.observeAllDetails()
 
     fun product(id: Long): Flow<Product?> = products.observe(id)
     fun movementsFor(productId: Long): Flow<List<StockMovement>> = movements.observeForProduct(productId)
@@ -117,6 +119,39 @@ class SupplyRepository(
         }
     }
 
+    // --- Quote comparisons ---
+
+    fun comparison(id: Long): Flow<ComparisonDetails?> = quotes.observeDetails(id)
+
+    suspend fun getComparison(id: Long): QuoteComparison? = quotes.getComparison(id)
+    suspend fun getQuote(id: Long): Quote? = quotes.getQuote(id)
+
+    suspend fun createComparison(productId: Long, quantity: Int, currency: String): Long =
+        quotes.insertComparison(
+            QuoteComparison(productId = productId, quantity = quantity, currency = currency, createdAt = clock())
+        )
+
+    suspend fun setComparisonQuantity(id: Long, quantity: Int) = quotes.setQuantity(id, quantity)
+
+    suspend fun deleteComparison(id: Long) = quotes.deleteComparison(id)
+
+    suspend fun saveQuote(quote: Quote) {
+        if (quote.id == 0L) quotes.insertQuote(quote) else quotes.updateQuote(quote)
+    }
+
+    /** Deletes a quote, and clears the comparison's choice if this was the chosen one. */
+    suspend fun deleteQuote(quote: Quote) {
+        db.withTransaction {
+            if (quotes.getComparison(quote.comparisonId)?.chosenQuoteId == quote.id) {
+                quotes.setChoice(quote.comparisonId, null, "")
+            }
+            quotes.deleteQuote(quote)
+        }
+    }
+
+    suspend fun chooseQuote(comparisonId: Long, quoteId: Long, reason: String) =
+        quotes.setChoice(comparisonId, quoteId, reason)
+
     // --- Sample data ---
 
     suspend fun seedIfEmpty() {
@@ -126,6 +161,8 @@ class SupplyRepository(
 
     internal suspend fun insertSeedSupplier(supplier: Supplier): Long = suppliers.insert(supplier)
     internal suspend fun insertSeedProduct(product: Product): Long = products.insert(product)
+    internal suspend fun insertSeedComparison(comparison: QuoteComparison): Long = quotes.insertComparison(comparison)
+    internal suspend fun insertSeedQuote(quote: Quote): Long = quotes.insertQuote(quote)
     internal suspend fun insertSeedShipment(shipment: Shipment): Long = shipments.insert(shipment)
     internal suspend fun <R> inTransaction(block: suspend () -> R): R = db.withTransaction(block)
 }

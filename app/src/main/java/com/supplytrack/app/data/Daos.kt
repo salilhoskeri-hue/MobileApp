@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -86,4 +87,54 @@ interface StockMovementDao {
 
     @Insert
     suspend fun insert(movement: StockMovement): Long
+}
+
+@Dao
+interface QuoteDao {
+    @Transaction
+    @Query(
+        """
+        SELECT c.*, p.name AS productName, p.sku AS productSku, p.unit AS productUnit
+        FROM quote_comparisons c INNER JOIN products p ON p.id = c.productId
+        ORDER BY c.createdAt DESC, c.id DESC
+        """
+    )
+    fun observeAllDetails(): Flow<List<ComparisonDetails>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT c.*, p.name AS productName, p.sku AS productSku, p.unit AS productUnit
+        FROM quote_comparisons c INNER JOIN products p ON p.id = c.productId
+        WHERE c.id = :id
+        """
+    )
+    fun observeDetails(id: Long): Flow<ComparisonDetails?>
+
+    @Query("SELECT * FROM quote_comparisons WHERE id = :id")
+    suspend fun getComparison(id: Long): QuoteComparison?
+
+    @Query("SELECT * FROM quotes WHERE id = :id")
+    suspend fun getQuote(id: Long): Quote?
+
+    @Insert
+    suspend fun insertComparison(comparison: QuoteComparison): Long
+
+    @Query("UPDATE quote_comparisons SET quantity = :quantity WHERE id = :id")
+    suspend fun setQuantity(id: Long, quantity: Int)
+
+    @Query("UPDATE quote_comparisons SET chosenQuoteId = :quoteId, chosenReason = :reason WHERE id = :id")
+    suspend fun setChoice(id: Long, quoteId: Long?, reason: String)
+
+    @Query("DELETE FROM quote_comparisons WHERE id = :id")
+    suspend fun deleteComparison(id: Long)
+
+    @Insert
+    suspend fun insertQuote(quote: Quote): Long
+
+    @Update
+    suspend fun updateQuote(quote: Quote)
+
+    @Delete
+    suspend fun deleteQuote(quote: Quote)
 }
