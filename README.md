@@ -43,6 +43,22 @@ Install it on an Android 8.0+ phone or emulator. You need to allow installs from
 
 Builds of other branches are attached to their workflow run in the **Actions** tab, as the `SupplyTrack-debug-apk` artifact (a zip containing `app-debug.apk`).
 
+### Signing key
+
+Android installs an update over an existing app only if both are signed with the same key. The workflow signs with a key kept in two repository secrets, and publishes nothing without them:
+
+- `ANDROID_KEYSTORE_BASE64`: a PKCS12 keystore holding a key with the alias `supplytrack`, encoded as base64
+- `ANDROID_KEYSTORE_PASSWORD`: its password
+
+Create the keystore once, outside the repo:
+
+```bash
+keytool -genkeypair -storetype PKCS12 -keystore supplytrack.p12 -alias supplytrack \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=SupplyTrack"
+```
+
+Keep a private backup of the file and its password, and never commit them. If they are lost, everyone has to uninstall the app before the next update.
+
 ## Building locally
 
 ```bash

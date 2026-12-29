@@ -26,7 +26,25 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      # The key lives only in the repository's secrets. Pull requests from forks
+      # can't read them, so those builds fall back to a throwaway debug key.
+      - name: Load signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set. This build is signed with a throwaway key and won't be published."
+            echo "shared=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/supplytrack.p12"
+          echo "SUPPLYTRACK_KEYSTORE=$RUNNER_TEMP/supplytrack.p12" >> "$GITHUB_ENV"
+          echo "shared=true" >> "$GITHUB_OUTPUT"
+
       - name: Build debug APK
+        env:
+          SUPPLYTRACK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Validate APK
@@ -73,9 +91,10 @@ jobs:
           if-no-files-found: error
 
       # Every green build of main replaces the "latest" release, so the newest
-      # APK is always one click away on the repo's Releases page.
+      # APK is always one click away on the repo's Releases page. A build without
+      # the shared key is never published: it couldn't be installed as an update.
       - name: Publish latest release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.signing.outputs.shared == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -89,7 +108,9 @@ jobs:
 
           **Install:** download \`SupplyTrack-debug.apk\` below and open it on an Android 8.0+ phone or emulator (allow installs from unknown sources), or drag it onto an Android Studio emulator window.
 
-          This is a debug build signed with a test key, for trying the app. It requests no permissions."
+          **Updating:** install it over the version you have, and your data stays. If Android refuses because the signatures differ, your version is from before builds shared one key. Uninstall it once, which deletes its data.
+
+          This is a debug build, for trying the app. It requests no permissions."
 
   ui-test:
     name: UI walkthrough (Android ${{ matrix.android }})
