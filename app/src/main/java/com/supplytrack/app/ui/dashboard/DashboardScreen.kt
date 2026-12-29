@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,21 +39,22 @@ import com.supplytrack.app.data.ShipmentType
 import com.supplytrack.app.domain.InvoiceSummary
 import com.supplytrack.app.ui.AppViewModelProvider
 import com.supplytrack.app.ui.common.KpiCard
-import com.supplytrack.app.ui.common.LowStockBadge
 import com.supplytrack.app.ui.common.ShipmentTypeIcon
 import com.supplytrack.app.ui.common.StatusBadge
 import com.supplytrack.app.ui.common.formatCurrency
 import com.supplytrack.app.ui.common.formatDate
 import com.supplytrack.app.ui.common.formatMoney
+import com.supplytrack.app.ui.reorder.UrgentBadge
+import com.supplytrack.app.ui.reorder.buyText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    onProductClick: (Long) -> Unit,
     onOpenInventory: () -> Unit,
     onOpenShipments: () -> Unit,
     onOrderClick: (Long) -> Unit,
     onOpenInvoices: () -> Unit,
+    onOpenReorder: () -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -106,18 +108,34 @@ fun DashboardScreen(
                 }
             }
 
-            item { SectionTitle("Reorder alerts", actionLabel = "Inventory", onAction = onOpenInventory) }
-            if (state.lowStock.isEmpty()) {
-                item { AllClearCard("All products are above their reorder point.") }
+            item {
+                SectionTitle(
+                    "What to buy",
+                    actionLabel = "See all",
+                    onAction = onOpenReorder,
+                    actionModifier = Modifier.testTag("open_reorder"),
+                )
+            }
+            if (state.toBuy.isEmpty()) {
+                item {
+                    AllClearCard(
+                        if (state.lowIsOnOrder) "Open orders cover everything that is low." else "Nothing to buy right now."
+                    )
+                }
             } else {
-                items(state.lowStock, key = { "p${it.id}" }) { product ->
-                    Card(onClick = { onProductClick(product.id) }) {
+                items(state.toBuy, key = { "p${it.product.id}" }) { suggestion ->
+                    Card(onClick = onOpenReorder) {
                         ListItem(
-                            headlineContent = { Text(product.name) },
+                            headlineContent = { Text(suggestion.product.name) },
                             supportingContent = {
-                                Text("${product.sku} · ${product.quantity} ${product.unit} on hand · reorder at ${product.reorderPoint}")
+                                val from = suggestion.offer?.let { " from ${it.supplier}" } ?: ""
+                                Text(buyText(suggestion) + from)
                             },
-                            trailingContent = { LowStockBadge(outOfStock = product.quantity <= 0) },
+                            trailingContent = if (suggestion.urgent) {
+                                { UrgentBadge() }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -184,10 +202,10 @@ private fun InvoicesCard(summary: InvoiceSummary, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(title: String, actionLabel: String, onAction: () -> Unit) {
+private fun SectionTitle(title: String, actionLabel: String, onAction: () -> Unit, actionModifier: Modifier = Modifier) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = onAction) { Text(actionLabel) }
+        TextButton(onClick = onAction, modifier = actionModifier) { Text(actionLabel) }
     }
 }
 

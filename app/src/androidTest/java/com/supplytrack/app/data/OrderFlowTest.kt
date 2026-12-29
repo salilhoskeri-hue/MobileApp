@@ -80,6 +80,24 @@ class OrderFlowTest {
     }
 
     @Test
+    fun aSuggestionIsOrderedOnlyOnce() = runBlocking {
+        repository.saveSupplier(Supplier(name = "Acme", leadTimeDays = 5))
+        val supplier = repository.allSuppliers.first().single()
+        repository.saveProduct(Product(sku = "N-1", name = "Nuts", reorderPoint = 30, supplierId = supplier.id), openingStock = 18)
+        val suggestion = repository.reorderPlan.first().suggestions.single()
+        assertEquals(13, suggestion.quantity)
+
+        val order = repository.shipment(repository.orderSuggestion(suggestion, 13)).first()!!.shipment
+        assertEquals("Acme", order.partner)
+        assertEquals("No price was agreed, so none is made up", null, order.unitPrice)
+        assertRefused { repository.orderSuggestion(suggestion, 13) }
+
+        val plan = repository.reorderPlan.first()
+        assertEquals(0, plan.suggestions.size)
+        assertEquals(13, plan.covered.single().position.onOrder)
+    }
+
+    @Test
     fun invoicesAreCheckedBeforePayment() = runBlocking {
         val order = orderFor120()
         repository.updateShipmentStatus(order, ShipmentStatus.IN_TRANSIT)

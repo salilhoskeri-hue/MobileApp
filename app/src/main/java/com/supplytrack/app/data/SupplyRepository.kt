@@ -7,8 +7,12 @@ import com.supplytrack.app.domain.MatchOutcome
 import com.supplytrack.app.domain.OrderFromQuote
 import com.supplytrack.app.domain.OrderRules
 import com.supplytrack.app.domain.ReceiptRules
+import com.supplytrack.app.domain.ReorderPlan
+import com.supplytrack.app.domain.ReorderRules
+import com.supplytrack.app.domain.ReorderSuggestion
 import com.supplytrack.app.domain.ShipmentRules
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import java.time.LocalDate
 
 class SupplyException(message: String) : Exception(message)
@@ -191,6 +195,43 @@ class SupplyRepository(
     fun shipment(id: Long): Flow<ShipmentDetails?> = shipments.observeDetails(id)
 
     fun orderForComparison(comparisonId: Long): Flow<Long?> = shipments.observeOrderForComparison(comparisonId)
+
+    // --- Reorder suggestions ---
+
+    val reorderPlan: Flow<ReorderPlan> =
+        combine(allProducts, allSuppliers, allShipments, movements.observeAll(), allComparisons) { p, s, sh, m, c ->
+            ReorderRules.plan(p, s, sh, m, c, clock(), LocalDate.now().toEpochDay())
+        }
+
+    /** Turns a suggestion into a pending purchase order for [quantity] units and returns its id. */
+    suspend fun orderSuggestion(suggestion: ReorderSuggestion, quantity: Int): Long = db.withTransaction {
+        val product = products.get(suggestion.product.id) ?: throw SupplyException("Product no longer exists")
+        if (shipments.quantityOnOrder(product.id) != suggestion.position.onOrder) {
+            throw SupplyException("Orders for ${product.name} have changed. Check the suggestion again.")
+        }
+        val offer = suggestion.offer
+            ?: throw SupplyException("No supplier is known for ${product.name}. Add one before ordering.")
+        val now = clock()
+        val draft = when (val result = ReorderRules.draft(offer, quantity, now)) {
+            is OrderFromQuote.Ready -> result.draft
+            is OrderFromQuote.Refused -> throw SupplyException(result.message)
+        }
+        shipments.insert(
+            Shipment(
+                reference = "PO-%05d".format(shipments.nextId()),
+                type = ShipmentType.INBOUND,
+                productId = product.id,
+                quantity = draft.quantity,
+                partner = draft.supplier,
+                createdAt = now,
+                expectedAt = draft.expectedAt,
+                unitPrice = draft.unitPrice,
+                currency = draft.currency,
+                deliveryCharge = draft.deliveryCharge,
+                otherCharges = draft.otherCharges,
+            )
+        )
+    }
 
     // --- Purchase orders: deliveries ---
 

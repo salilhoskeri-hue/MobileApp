@@ -39,7 +39,7 @@ class AppWalkthroughTest {
     fun walkThroughMainFlows() {
         // Dashboard: sample data is seeded in the background on first launch.
         waitForText("Hex nuts M8")
-        compose.onNodeWithText("Reorder alerts").assertIsDisplayed()
+        compose.onNodeWithText("Buy 13 box from Acme Components").assertIsDisplayed()
         screenshot("dashboard")
 
         // Inventory list and search.
@@ -194,8 +194,20 @@ class AppWalkthroughTest {
 
         // Dashboard reflects everything above.
         compose.onNodeWithTag("nav_dashboard").performClick()
-        waitForText("Reorder alerts")
+        waitForText("What to buy")
         screenshot("dashboard_after_changes")
+
+        // 18 on hand and 40 ordered, but 50 are sold: 23 more clear the alert, at the chosen quote's price.
+        compose.onNodeWithTag("open_reorder").performClick()
+        waitForText("Buy 23 box")
+        screenshot("what_to_buy")
+        compose.onNodeWithTag("order_HW-1002").performClick()
+        waitForText("Goods total: €115.00")
+        closeSoftKeyboard()
+        screenshot("order_suggestion")
+        compose.onNodeWithTag("reorder_confirm").performClick()
+        waitForText("Hex nuts M8: 18 box on hand, 63 still to come")
+        screenshot("already_on_order")
     }
 
     private fun enterInvoice(number: String, quantity: String, price: String) {

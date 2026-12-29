@@ -91,6 +91,16 @@ interface ShipmentDao {
     )
     fun observeOrderForComparison(comparisonId: Long): Flow<Long?>
 
+    /** Units still to arrive on a product's open purchase orders. */
+    @Query(
+        """
+        SELECT IFNULL(SUM(MAX(s.quantity - (SELECT IFNULL(SUM(r.quantity), 0) FROM shipment_receipts r WHERE r.shipmentId = s.id), 0)), 0)
+        FROM shipments s
+        WHERE s.productId = :productId AND s.type = 'INBOUND' AND s.status IN ('PENDING', 'IN_TRANSIT')
+        """
+    )
+    suspend fun quantityOnOrder(productId: Long): Int
+
     @Query("SELECT * FROM shipments WHERE id = :id")
     suspend fun get(id: Long): Shipment?
 
@@ -108,6 +118,9 @@ interface ShipmentDao {
 interface StockMovementDao {
     @Query("SELECT * FROM stock_movements WHERE productId = :productId ORDER BY timestamp DESC, id DESC")
     fun observeForProduct(productId: Long): Flow<List<StockMovement>>
+
+    @Query("SELECT * FROM stock_movements ORDER BY timestamp")
+    fun observeAll(): Flow<List<StockMovement>>
 
     @Insert
     suspend fun insert(movement: StockMovement): Long

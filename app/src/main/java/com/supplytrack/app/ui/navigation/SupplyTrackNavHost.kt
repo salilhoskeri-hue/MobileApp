@@ -37,6 +37,7 @@ import com.supplytrack.app.ui.quotes.ComparisonScreen
 import com.supplytrack.app.ui.quotes.NewComparisonScreen
 import com.supplytrack.app.ui.quotes.QuoteEditScreen
 import com.supplytrack.app.ui.quotes.QuotesScreen
+import com.supplytrack.app.ui.reorder.ReorderScreen
 import com.supplytrack.app.ui.shipments.ShipmentEditScreen
 import com.supplytrack.app.ui.shipments.ShipmentsScreen
 import com.supplytrack.app.ui.suppliers.SupplierEditScreen
@@ -52,6 +53,7 @@ object Routes {
     const val NEW_SHIPMENT = "shipment/new"
     const val ORDER = "order/{shipmentId}"
     const val INVOICES = "invoices"
+    const val REORDER = "reorder"
     const val INVOICE = "order/{shipmentId}/invoice/{invoiceId}"
     const val SUPPLIER = "supplier/{supplierId}"
     const val NEW_COMPARISON = "new-comparison"
@@ -122,11 +124,11 @@ fun SupplyTrackNavHost(navController: NavHostController = rememberNavController(
         ) {
             composable(Routes.DASHBOARD) {
                 DashboardScreen(
-                    onProductClick = { navController.navigate(Routes.product(it)) },
                     onOpenInventory = { navController.navigateTopLevel(Routes.INVENTORY) },
                     onOpenShipments = { navController.navigateTopLevel(Routes.SHIPMENTS) },
                     onOrderClick = { navController.navigate(Routes.order(it)) },
                     onOpenInvoices = { navController.navigate(Routes.INVOICES) },
+                    onOpenReorder = { navController.navigate(Routes.REORDER) },
                 )
             }
             composable(Routes.INVENTORY) {
@@ -186,6 +188,13 @@ fun SupplyTrackNavHost(navController: NavHostController = rememberNavController(
                 OrderScreen(
                     onDone = { navController.popBackStack() },
                     onOpenInvoice = { navController.navigate(Routes.invoice(shipmentId, it)) },
+                )
+            }
+            composable(Routes.REORDER) {
+                ReorderScreen(
+                    onDone = { navController.popBackStack() },
+                    onOpenOrder = { navController.navigate(Routes.order(it)) },
+                    onProductClick = { navController.navigate(Routes.product(it)) },
                 )
             }
             composable(Routes.INVOICES) {
