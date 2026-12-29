@@ -18,8 +18,8 @@ internal object SampleData {
         val boards = repo.insertSeedProduct(Product(sku = "EL-3001", name = "Controller board v2", category = "Electronics", unit = "pcs", quantity = 55, reorderPoint = 20, unitCost = 46.0, location = "C-03", supplierId = delta))
         repo.insertSeedProduct(Product(sku = "EL-3002", name = "Power supply 24V", category = "Electronics", unit = "pcs", quantity = 32, reorderPoint = 15, unitCost = 31.75, location = "C-04", supplierId = delta))
 
-        repo.insertSeedShipment(Shipment(reference = "PO-00001", type = ShipmentType.INBOUND, productId = boards, quantity = 40, partner = "Delta Electronics", status = ShipmentStatus.IN_TRANSIT, createdAt = now - 6 * DAY, expectedAt = now + 2 * DAY))
-        repo.insertSeedShipment(Shipment(reference = "PO-00002", type = ShipmentType.INBOUND, productId = bolts, quantity = 80, partner = "Acme Components", createdAt = now - 1 * DAY, expectedAt = now + 5 * DAY))
+        repo.insertSeedShipment(Shipment(reference = "PO-00001", type = ShipmentType.INBOUND, productId = boards, quantity = 40, partner = "Delta Electronics", status = ShipmentStatus.IN_TRANSIT, createdAt = now - 6 * DAY, expectedAt = now + 2 * DAY, unitPrice = 46.0, currency = "EUR", deliveryCharge = 30.0, otherCharges = 0.0))
+        repo.insertSeedShipment(Shipment(reference = "PO-00002", type = ShipmentType.INBOUND, productId = bolts, quantity = 80, partner = "Acme Components", createdAt = now - 1 * DAY, expectedAt = now + 5 * DAY, unitPrice = 12.5, currency = "EUR", deliveryCharge = null, otherCharges = 0.0))
         repo.insertSeedShipment(Shipment(reference = "SO-00003", type = ShipmentType.OUTBOUND, productId = cartons, quantity = 150, partner = "Riverside Retail", createdAt = now - 2 * DAY, expectedAt = now + 1 * DAY))
         repo.insertSeedShipment(Shipment(reference = "SO-00004", type = ShipmentType.OUTBOUND, productId = boards, quantity = 10, partner = "Harbor Robotics", status = ShipmentStatus.DELIVERED, createdAt = now - 9 * DAY, expectedAt = now - 4 * DAY))
 

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -78,6 +79,7 @@ fun ComparisonScreen(
     viewModel: ComparisonViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val orderId by viewModel.orderId.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -87,6 +89,19 @@ fun ComparisonScreen(
     var choosingId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(state) { if (state == ComparisonUiState.Gone) onDone() }
+    LaunchedEffect(viewModel.orderToOpen) {
+        viewModel.orderToOpen?.let {
+            viewModel.orderOpened()
+            onOpenOrder(it)
+        }
+    }
+    LaunchedEffect(viewModel.message) {
+        viewModel.message?.let {
+            // Outside this effect, which restarts as soon as the message is cleared.
+            scope.launch { snackbar.showSnackbar(it) }
+            viewModel.messageShown()
+        }
+    }
     val ranked = (state as? ComparisonUiState.Ready)?.value
 
     Scaffold(
@@ -153,6 +168,8 @@ fun ComparisonScreen(
                             ranked = ranked,
                             onEdit = { onEditQuote(cost.quote.id) },
                             onChoose = { choosingId = cost.quote.id },
+                            hasOrder = orderId != null,
+                            onOrder = { orderId?.let(onOpenOrder) ?: viewModel.createOrder() },
                             onCopyQuestion = question?.let { text ->
                                 {
                                     clipboard.setText(AnnotatedString(text))
@@ -220,6 +237,8 @@ private fun QuoteCard(
     ranked: RankedComparison,
     onEdit: () -> Unit,
     onChoose: () -> Unit,
+    hasOrder: Boolean,
+    onOrder: () -> Unit,
     onCopyQuestion: (() -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -261,7 +280,13 @@ private fun QuoteCard(
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 onCopyQuestion?.let { TextButton(onClick = it) { Text("Copy questions") } }
                 TextButton(onClick = onEdit) { Text("Edit") }
-                if (!chosen) FilledTonalButton(onClick = onChoose) { Text("Choose") }
+                if (chosen) {
+                    Button(onClick = onOrder, modifier = Modifier.testTag(if (hasOrder) "open_order" else "create_order")) {
+                        Text(if (hasOrder) "Open order" else "Create order")
+                    }
+                } else {
+                    FilledTonalButton(onClick = onChoose) { Text("Choose") }
+                }
             }
         }
     }

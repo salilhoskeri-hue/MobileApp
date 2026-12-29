@@ -2,8 +2,11 @@ package com.supplytrack.app.data
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
+import com.supplytrack.app.domain.OrderFromQuote
+import com.supplytrack.app.domain.OrderRules
 import com.supplytrack.app.domain.ShipmentRules
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 class SupplyException(message: String) : Exception(message)
 
@@ -124,6 +127,61 @@ class SupplyRepository(
     }
 
     // --- Purchase orders: agreed terms ---
+
+    /** Returns the id of the order for the comparison's chosen quote, creating it if there is no live one. */
+    suspend fun createOrderFromChosenQuote(comparisonId: Long): Long = db.withTransaction {
+        val comparison = quotes.getComparison(comparisonId) ?: throw SupplyException("This comparison no longer exists")
+        val quote = comparison.chosenQuoteId?.let { quotes.getQuote(it) }
+            ?: throw SupplyException("Choose a quote before creating an order")
+        shipments.findOrderForQuote(quote.id) ?: run {
+            val now = clock()
+            val result = OrderRules.fromQuote(quote, comparison.quantity, LocalDate.now().toEpochDay(), now)
+            val draft = when (result) {
+                is OrderFromQuote.Ready -> result.draft
+                is OrderFromQuote.Refused -> throw SupplyException(result.message)
+            }
+            shipments.insert(
+                Shipment(
+                    reference = "PO-%05d".format(shipments.nextId()),
+                    type = ShipmentType.INBOUND,
+                    productId = comparison.productId,
+                    quantity = draft.quantity,
+                    partner = draft.supplier,
+                    createdAt = now,
+                    expectedAt = draft.expectedAt,
+                    unitPrice = draft.unitPrice,
+                    currency = draft.currency,
+                    deliveryCharge = draft.deliveryCharge,
+                    otherCharges = draft.otherCharges,
+                    quoteId = quote.id,
+                )
+            )
+        }
+    }
+
+    suspend fun setTerms(
+        shipmentId: Long,
+        unitPrice: Double,
+        currency: String,
+        deliveryCharge: Double?,
+        otherCharges: Double?,
+    ) {
+        db.withTransaction {
+            val order = shipments.get(shipmentId) ?: throw SupplyException("This order no longer exists")
+            if (!OrderRules.canEditTerms(order)) {
+                throw SupplyException("The terms of ${order.reference} can no longer be changed")
+            }
+            shipments.update(
+                order.copy(
+                    unitPrice = unitPrice,
+                    currency = currency,
+                    deliveryCharge = deliveryCharge,
+                    otherCharges = otherCharges,
+                    updatedAt = clock(),
+                )
+            )
+        }
+    }
 
     fun shipment(id: Long): Flow<ShipmentDetails?> = shipments.observeDetails(id)
 
