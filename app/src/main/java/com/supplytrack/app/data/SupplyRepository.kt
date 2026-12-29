@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
 import com.supplytrack.app.domain.OrderFromQuote
 import com.supplytrack.app.domain.OrderRules
+import com.supplytrack.app.domain.ReceiptRules
 import com.supplytrack.app.domain.ShipmentRules
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -118,6 +119,9 @@ class SupplyRepository(
             if (!ShipmentRules.canTransition(shipment.status, target)) {
                 throw SupplyException("Cannot move ${shipment.reference} from ${shipment.status} to $target")
             }
+            if (shipment.type == ShipmentType.INBOUND && target == ShipmentStatus.DELIVERED) {
+                throw SupplyException("Record what arrived to deliver ${shipment.reference}")
+            }
             val delta = ShipmentRules.stockDelta(shipment.type, shipment.status, target, shipment.quantity)
             if (delta != 0) {
                 applyStockChange(shipment.productId, delta, "Shipment ${shipment.reference}")
@@ -190,6 +194,33 @@ class SupplyRepository(
     // --- Purchase orders: deliveries ---
 
     fun receiptsFor(shipmentId: Long): Flow<List<ShipmentReceipt>> = receipts.observeForShipment(shipmentId)
+
+    /** Records one delivery against a purchase order and returns the total received so far. */
+    suspend fun receiveDelivery(shipmentId: Long, quantity: Int, note: String): Int =
+        db.withTransaction {
+            val shipment = shipments.get(shipmentId) ?: throw SupplyException("Shipment no longer exists")
+            val received = receipts.totalReceived(shipmentId)
+            ReceiptRules.receiveProblem(shipment.type, shipment.status, received, quantity)
+                ?.let { throw SupplyException(it) }
+            val now = clock()
+            receipts.insert(
+                ShipmentReceipt(shipmentId = shipmentId, quantity = quantity, receivedAt = now, note = note.trim())
+            )
+            applyStockChange(shipment.productId, quantity, "Shipment ${shipment.reference}")
+            val total = received + quantity
+            val status = ReceiptRules.statusAfterReceiving(shipment.quantity, total)
+            shipments.update(shipment.copy(status = status, updatedAt = now))
+            total
+        }
+
+    /** Marks a purchase order delivered although not all of it arrived. Stock is unchanged. */
+    suspend fun closeShort(shipmentId: Long) {
+        db.withTransaction {
+            val shipment = shipments.get(shipmentId) ?: throw SupplyException("Shipment no longer exists")
+            ReceiptRules.closeShortProblem(shipment.type, shipment.status)?.let { throw SupplyException(it) }
+            shipments.update(shipment.copy(status = ShipmentStatus.DELIVERED, updatedAt = clock()))
+        }
+    }
 
     // --- Invoices ---
 

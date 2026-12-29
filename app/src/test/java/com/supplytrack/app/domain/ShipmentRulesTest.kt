@@ -38,9 +38,9 @@ class ShipmentRulesTest {
     }
 
     @Test
-    fun inboundDeliveryAddsStock() {
+    fun inboundStatusChangesNeverMoveStock() {
         assertEquals(0, ShipmentRules.stockDelta(INBOUND, PENDING, IN_TRANSIT, 40))
-        assertEquals(40, ShipmentRules.stockDelta(INBOUND, IN_TRANSIT, DELIVERED, 40))
+        assertEquals(0, ShipmentRules.stockDelta(INBOUND, IN_TRANSIT, DELIVERED, 40))
     }
 
     @Test

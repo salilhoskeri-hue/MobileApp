@@ -10,6 +10,7 @@ import com.supplytrack.app.data.ShipmentStatus
 import com.supplytrack.app.data.ShipmentType
 import com.supplytrack.app.data.SupplyException
 import com.supplytrack.app.data.SupplyRepository
+import com.supplytrack.app.domain.ReceiptRules
 import com.supplytrack.app.domain.ShipmentRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +35,8 @@ class ShipmentsViewModel(private val repository: SupplyRepository) : ViewModel()
     var message by mutableStateOf<String?>(null)
         private set
 
+    private var receiving = false
+
     val uiState: StateFlow<ShipmentsUiState> =
         combine(repository.allShipments, _filter) { all, filter ->
             val shown = when (filter) {
@@ -57,12 +60,26 @@ class ShipmentsViewModel(private val repository: SupplyRepository) : ViewModel()
                 message = when {
                     target == ShipmentStatus.IN_TRANSIT && s.type == ShipmentType.OUTBOUND ->
                         "${s.reference} dispatched · ${s.quantity} ${details.productUnit} removed from stock"
-                    target == ShipmentStatus.DELIVERED && s.type == ShipmentType.INBOUND ->
-                        "${s.reference} received · ${s.quantity} ${details.productUnit} added to stock"
                     else -> "${s.reference} updated"
                 }
             } catch (e: SupplyException) {
                 message = e.message
+            }
+        }
+    }
+
+    fun receive(details: ShipmentDetails, quantity: Int, note: String) {
+        if (receiving) return
+        receiving = true
+        viewModelScope.launch {
+            val s = details.shipment
+            try {
+                val total = repository.receiveDelivery(s.id, quantity, note)
+                message = ReceiptRules.receivedMessage(s.reference, details.productUnit, s.quantity, quantity, total)
+            } catch (e: SupplyException) {
+                message = e.message
+            } finally {
+                receiving = false
             }
         }
     }
