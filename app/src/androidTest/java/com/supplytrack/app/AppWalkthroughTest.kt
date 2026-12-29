@@ -1,6 +1,7 @@
 package com.supplytrack.app
 
 import android.graphics.Bitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,14 +12,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * End-to-end walkthrough of the app on a fresh install (with its sample data).
@@ -74,7 +76,41 @@ class AppWalkthroughTest {
         waitForText("SO-00003 dispatched", substring = true)
         screenshot("shipment_dispatched")
         compose.onNodeWithText("Receive").performClick()
-        waitForText("PO-00001 received", substring = true)
+        compose.onNodeWithTag("receive_qty").performTextReplacement("25")
+        closeSoftKeyboard()
+        screenshot("receive_part_of_order")
+        compose.onNodeWithTag("receive_confirm").performClick()
+        waitForText("PO-00001: 25 pcs added to stock, 15 still to come")
+
+        // An invoice for the whole order doesn't match until the rest arrives.
+        compose.onNodeWithText("PO-00001").performClick()
+        waitForText("Received 25 of 40 pcs")
+        compose.onNodeWithText("€1,870.00").assertExists()
+        screenshot("order")
+        compose.onNodeWithTag("add_invoice").performScrollTo().performClick()
+        waitForText("New invoice")
+        enterInvoice(number = "INV-100", quantity = "40", price = "46")
+        compose.onNodeWithTag("invoice_delivery").performScrollTo().performTextInput("30")
+        closeSoftKeyboard()
+        screenshot("new_invoice_form")
+        compose.onNodeWithTag("save_invoice").performScrollTo().performClick()
+        waitForText("Doesn't match")
+        compose.onNodeWithText("Billed 15 pcs not received, worth €690.00.").assertExists()
+        screenshot("invoice_mismatch")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForText("Received 25 of 40 pcs")
+        compose.onNodeWithTag("receive_order").performScrollTo().performClick()
+        compose.onNodeWithTag("receive_confirm").performClick()
+        waitForText("Received 40 of 40 pcs")
+        compose.onNodeWithText("Invoice INV-100").performScrollTo().performClick()
+        waitForText("Everything agrees with the order and what arrived.")
+        compose.onNodeWithTag("pay_invoice").performScrollTo().performClick()
+        waitForText("Marked as paid", substring = true)
+        screenshot("invoice_paid")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForText("Received 40 of 40 pcs")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForText("Shipments")
 
         // A sale larger than the stock on hand can be created but not dispatched.
         compose.onNodeWithTag("new_shipment").performClick()
@@ -128,13 +164,44 @@ class AppWalkthroughTest {
         waitForText("Chosen")
         closeSoftKeyboard()
         screenshot("quote_chosen")
+
+        // The chosen quote becomes an order at the agreed price, only once.
+        compose.onNodeWithTag("create_order").performScrollTo().performClick()
+        waitForText("40 box from Test Fasteners Co")
+        compose.onNodeWithText("€210.00").assertExists()
+        screenshot("order_from_quote")
+        compose.onNodeWithTag("add_invoice").performScrollTo().performClick()
+        waitForText("New invoice")
+        enterInvoice(number = "INV-200", quantity = "40", price = "5.50")
+        compose.onNodeWithTag("save_invoice").performScrollTo().performClick()
+        waitForText("Doesn't match")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForText("40 box from Test Fasteners Co")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForText("Open order")
         compose.onNodeWithContentDescription("Back").performClick()
         waitForText("chose Test Fasteners Co", substring = true)
+
+        // Only the unpaid invoice is left to pay.
+        compose.onNodeWithTag("nav_shipments").performClick()
+        compose.onNodeWithTag("open_invoices").performClick()
+        waitForText("INV-200", substring = true)
+        compose.onAllNodesWithText("INV-100", substring = true).assertCountEquals(0)
+        screenshot("invoices")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitForText("Shipments")
 
         // Dashboard reflects everything above.
         compose.onNodeWithTag("nav_dashboard").performClick()
         waitForText("Reorder alerts")
         screenshot("dashboard_after_changes")
+    }
+
+    private fun enterInvoice(number: String, quantity: String, price: String) {
+        compose.onNodeWithTag("invoice_number").performTextInput(number)
+        compose.onNodeWithTag("invoice_qty").performScrollTo().performTextInput(quantity)
+        compose.onNodeWithTag("invoice_price").performScrollTo().performTextInput(price)
+        closeSoftKeyboard()
     }
 
     private fun waitForText(text: String, substring: Boolean = false) {

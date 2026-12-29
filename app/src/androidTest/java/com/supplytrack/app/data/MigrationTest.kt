@@ -24,7 +24,7 @@ class MigrationTest {
     }
 
     @Test
-    fun upgradeFromVersion1KeepsDataAndAddsQuotes() = runBlocking {
+    fun upgradeFromVersion1KeepsDataAndAddsNewTables() = runBlocking {
         createVersion1()
         val db = AppDatabase.build(context, NAME)
         try {
@@ -38,6 +38,13 @@ class MigrationTest {
             repository.saveQuote(Quote(comparisonId = comparisonId, supplier = "New supplier", packPrice = 2.5, currency = "EUR"))
             val quote = repository.allComparisons.first().single().quotes.single()
             assertEquals("New supplier", quote.supplier)
+
+            // Version 1 counted a received order in full, so its receipt must not add stock again.
+            val orders = repository.allShipments.first().associateBy { it.shipment.reference }
+            assertEquals(5, orders.getValue("PO-00001").receivedQuantity)
+            assertEquals(0, orders.getValue("PO-00002").receivedQuantity)
+            assertEquals(0, orders.getValue("SO-00003").receivedQuantity)
+            assertEquals(null, orders.getValue("PO-00001").shipment.unitPrice)
 
             // Deleting the chosen quote clears the choice.
             repository.chooseQuote(comparisonId, quote.id, "Cheapest")
@@ -54,6 +61,9 @@ class MigrationTest {
             VERSION_1.forEach(db::execSQL)
             db.execSQL("INSERT INTO suppliers VALUES (1, 'Old supplier', '', '', '', 7)")
             db.execSQL("INSERT INTO products VALUES (1, 'OLD-1', 'Old product', '', 'pcs', 7, 0, 1.5, '', 1)")
+            db.execSQL("INSERT INTO shipments VALUES (1, 'PO-00001', 'INBOUND', 1, 5, 'Old supplier', 'DELIVERED', 1, 2, NULL)")
+            db.execSQL("INSERT INTO shipments VALUES (2, 'PO-00002', 'INBOUND', 1, 8, 'Old supplier', 'IN_TRANSIT', 1, 2, NULL)")
+            db.execSQL("INSERT INTO shipments VALUES (3, 'SO-00003', 'OUTBOUND', 1, 2, 'Customer', 'DELIVERED', 1, 2, NULL)")
             db.version = 1
         }
     }
