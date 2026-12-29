@@ -10,6 +10,16 @@ import com.supplytrack.app.data.SupplyRepository
 import com.supplytrack.app.ui.dashboard.DashboardViewModel
 import com.supplytrack.app.ui.inventory.InventoryViewModel
 import com.supplytrack.app.ui.inventory.ProductEditViewModel
+import com.supplytrack.app.ui.invoices.InvoiceViewModel
+import com.supplytrack.app.ui.invoices.InvoicesViewModel
+import com.supplytrack.app.ui.orders.OrderInvoicesViewModel
+import com.supplytrack.app.ui.orders.OrderViewModel
+import com.supplytrack.app.ui.orders.ReceiptsViewModel
+import com.supplytrack.app.ui.orders.TermsViewModel
+import com.supplytrack.app.ui.quotes.ComparisonViewModel
+import com.supplytrack.app.ui.quotes.NewComparisonViewModel
+import com.supplytrack.app.ui.quotes.QuoteEditViewModel
+import com.supplytrack.app.ui.quotes.QuotesViewModel
 import com.supplytrack.app.ui.shipments.ShipmentEditViewModel
 import com.supplytrack.app.ui.shipments.ShipmentsViewModel
 import com.supplytrack.app.ui.suppliers.SupplierEditViewModel
@@ -22,6 +32,16 @@ object AppViewModelProvider {
         initializer { ProductEditViewModel(createSavedStateHandle(), repository()) }
         initializer { ShipmentsViewModel(repository()) }
         initializer { ShipmentEditViewModel(repository()) }
+        initializer { OrderViewModel(createSavedStateHandle(), repository()) }
+        initializer { TermsViewModel(createSavedStateHandle(), repository()) }
+        initializer { ReceiptsViewModel(createSavedStateHandle(), repository()) }
+        initializer { OrderInvoicesViewModel(createSavedStateHandle(), repository()) }
+        initializer { InvoicesViewModel(repository()) }
+        initializer { InvoiceViewModel(createSavedStateHandle(), repository()) }
+        initializer { QuotesViewModel(repository()) }
+        initializer { NewComparisonViewModel(repository()) }
+        initializer { ComparisonViewModel(createSavedStateHandle(), repository()) }
+        initializer { QuoteEditViewModel(createSavedStateHandle(), repository()) }
         initializer { SuppliersViewModel(repository()) }
         initializer { SupplierEditViewModel(createSavedStateHandle(), repository()) }
     }

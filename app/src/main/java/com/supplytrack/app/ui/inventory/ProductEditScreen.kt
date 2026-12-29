@@ -139,7 +139,7 @@ fun ProductEditScreen(
     if (confirmDelete) {
         ConfirmDeleteDialog(
             title = "Delete product?",
-            message = "This also removes its shipments and stock history.",
+            message = "This also removes its shipments, invoices, quote comparisons and stock history.",
             onConfirm = {
                 confirmDelete = false
                 viewModel.delete()

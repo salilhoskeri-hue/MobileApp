@@ -34,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.supplytrack.app.data.ShipmentType
+import com.supplytrack.app.domain.InvoiceSummary
 import com.supplytrack.app.ui.AppViewModelProvider
 import com.supplytrack.app.ui.common.KpiCard
 import com.supplytrack.app.ui.common.LowStockBadge
@@ -41,6 +43,7 @@ import com.supplytrack.app.ui.common.ShipmentTypeIcon
 import com.supplytrack.app.ui.common.StatusBadge
 import com.supplytrack.app.ui.common.formatCurrency
 import com.supplytrack.app.ui.common.formatDate
+import com.supplytrack.app.ui.common.formatMoney
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +51,8 @@ fun DashboardScreen(
     onProductClick: (Long) -> Unit,
     onOpenInventory: () -> Unit,
     onOpenShipments: () -> Unit,
+    onOrderClick: (Long) -> Unit,
+    onOpenInvoices: () -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -118,13 +123,19 @@ fun DashboardScreen(
                 }
             }
 
+            if (state.invoices.unpaid > 0) {
+                item { SectionTitle("Invoices", actionLabel = "View all", onAction = onOpenInvoices) }
+                item { InvoicesCard(state.invoices, onClick = onOpenInvoices) }
+            }
+
             item { SectionTitle("Active shipments", actionLabel = "Shipments", onAction = onOpenShipments) }
             if (state.activeShipments.isEmpty()) {
                 item { AllClearCard("No pending or in-transit shipments.") }
             } else {
                 items(state.activeShipments, key = { "s${it.shipment.id}" }) { details ->
                     val s = details.shipment
-                    Card(onClick = onOpenShipments) {
+                    val inbound = s.type == ShipmentType.INBOUND
+                    Card(onClick = { if (inbound) onOrderClick(s.id) else onOpenShipments() }) {
                         ListItem(
                             leadingContent = {
                                 ShipmentTypeIcon(s.type)
@@ -132,12 +143,41 @@ fun DashboardScreen(
                             headlineContent = { Text("${s.reference} · ${details.productName}") },
                             supportingContent = {
                                 val eta = s.expectedAt?.let { " · ETA ${formatDate(it)}" } ?: ""
-                                Text("${s.quantity} ${details.productUnit} · ${s.partner}$eta")
+                                val received = details.receivedQuantity
+                                val quantity = if (inbound && received in 1 until s.quantity) {
+                                    "$received of ${s.quantity} ${details.productUnit} received"
+                                } else {
+                                    "${s.quantity} ${details.productUnit}"
+                                }
+                                Text("$quantity · ${s.partner}$eta")
                             },
                             trailingContent = { StatusBadge(s.status) },
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InvoicesCard(summary: InvoiceSummary, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                if (summary.unpaid == 1) "1 unpaid invoice" else "${summary.unpaid} unpaid invoices",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (summary.mismatched > 0) {
+                Text(
+                    if (summary.mismatched == 1) "1 doesn't match" else "${summary.mismatched} don't match",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            summary.overcharge.forEach { (currency, amount) ->
+                Text("Overcharge found: ${formatMoney(amount, currency)}", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
