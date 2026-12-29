@@ -2,6 +2,8 @@ package com.supplytrack.app.data
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
+import com.supplytrack.app.domain.InvoiceRules
+import com.supplytrack.app.domain.MatchOutcome
 import com.supplytrack.app.domain.ShipmentRules
 import kotlinx.coroutines.flow.Flow
 
@@ -136,6 +138,104 @@ class SupplyRepository(
     // --- Invoices ---
 
     suspend fun getInvoice(id: Long): Invoice? = invoices.get(id)
+
+    /** Adds the invoice (id 0) or changes it, and returns its id. */
+    suspend fun saveInvoice(invoice: Invoice): Long {
+        val number = invoice.number.trim()
+        if (number.isEmpty()) throw SupplyException("Enter the invoice number")
+        var supplier = ""
+        try {
+            return db.withTransaction {
+                val order = shipments.get(invoice.shipmentId) ?: throw SupplyException("This order no longer exists")
+                if (order.type != ShipmentType.INBOUND) {
+                    throw SupplyException("Invoices can only be added to purchase orders")
+                }
+                if (order.currency != null && invoice.currency != order.currency) {
+                    throw SupplyException("This order was agreed in ${order.currency}, so the invoice must be in ${order.currency}")
+                }
+                supplier = order.partner
+                if (invoice.id == 0L) {
+                    invoices.insert(
+                        invoice.copy(
+                            supplier = supplier,
+                            number = number,
+                            createdAt = clock(),
+                            status = InvoiceStatus.OPEN,
+                            reason = "",
+                            paidAt = null,
+                        )
+                    )
+                } else {
+                    val current = unpaidInvoice(invoice.id, "A paid invoice can't be changed")
+                    invoices.update(
+                        current.copy(
+                            supplier = supplier,
+                            number = number,
+                            currency = invoice.currency,
+                            quantity = invoice.quantity,
+                            unitPrice = invoice.unitPrice,
+                            delivery = invoice.delivery,
+                            otherCharges = invoice.otherCharges,
+                            dueEpochDay = invoice.dueEpochDay,
+                        )
+                    )
+                    current.id
+                }
+            }
+        } catch (e: SQLiteConstraintException) {
+            throw SupplyException("Invoice \"$number\" from $supplier is already recorded")
+        }
+    }
+
+    suspend fun disputeInvoice(id: Long, reason: String) {
+        if (reason.isBlank()) throw SupplyException("Say why you're disputing this invoice")
+        db.withTransaction {
+            val invoice = unpaidInvoice(id, "A paid invoice can't be disputed")
+            invoices.update(invoice.copy(status = InvoiceStatus.DISPUTED, reason = reason.trim()))
+        }
+    }
+
+    suspend fun reopenInvoice(id: Long) {
+        db.withTransaction {
+            val invoice = unpaidInvoice(id, "This invoice is already paid")
+            if (invoice.status == InvoiceStatus.DISPUTED) {
+                invoices.update(invoice.copy(status = InvoiceStatus.OPEN, reason = ""))
+            }
+        }
+    }
+
+    /** Records a payment made elsewhere. An invoice that doesn't match needs a [reason]. */
+    suspend fun payInvoice(id: Long, reason: String) {
+        db.withTransaction {
+            val invoice = unpaidInvoice(id, "This invoice is already marked as paid")
+            if (invoice.status == InvoiceStatus.DISPUTED) {
+                throw SupplyException("Reopen this disputed invoice before marking it as paid")
+            }
+            val order = shipments.get(invoice.shipmentId) ?: throw SupplyException("This order no longer exists")
+            val product = products.get(order.productId) ?: throw SupplyException("Product no longer exists")
+            val details = ShipmentDetails(order, product.name, product.sku, product.unit, receipts.totalReceived(order.id))
+            val matched =
+                InvoiceRules.check(invoice, details, invoices.forShipment(order.id)).outcome == MatchOutcome.MATCHED
+            if (!matched && reason.isBlank()) {
+                throw SupplyException("This invoice doesn't match yet. Say why you're paying it.")
+            }
+            invoices.update(
+                invoice.copy(status = InvoiceStatus.PAID, reason = if (matched) "" else reason.trim(), paidAt = clock())
+            )
+        }
+    }
+
+    suspend fun deleteInvoice(id: Long) {
+        db.withTransaction {
+            invoices.delete(unpaidInvoice(id, "A paid invoice can't be deleted"))
+        }
+    }
+
+    private suspend fun unpaidInvoice(id: Long, paidMessage: String): Invoice {
+        val invoice = invoices.get(id) ?: throw SupplyException("This invoice no longer exists")
+        if (invoice.status == InvoiceStatus.PAID) throw SupplyException(paidMessage)
+        return invoice
+    }
 
     // --- Quote comparisons ---
 
