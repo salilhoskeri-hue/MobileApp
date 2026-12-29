@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Set in CI from GitHub secrets, so every published build is signed with the same key and can be
+// installed over the last one. Without it, builds use the machine's own debug key.
+val sharedKeystore: String? = System.getenv("SUPPLYTRACK_KEYSTORE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.supplytrack.app"
     compileSdk = 35
@@ -19,7 +23,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (sharedKeystore != null) {
+            create("shared") {
+                storeFile = file(sharedKeystore)
+                storePassword = System.getenv("SUPPLYTRACK_KEYSTORE_PASSWORD")
+                keyAlias = "supplytrack"
+                keyPassword = System.getenv("SUPPLYTRACK_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("shared")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
