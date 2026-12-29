@@ -73,6 +73,15 @@ data class Shipment(
     val createdAt: Long,
     val updatedAt: Long = createdAt,
     val expectedAt: Long? = null,
+    /** Agreed price per unit, in [currency]. Null on outbound shipments and orders with no agreed price. */
+    val unitPrice: Double? = null,
+    /** ISO 4217 code of the agreed amounts. Set whenever [unitPrice] is. */
+    val currency: String? = null,
+    /** Agreed charges for the whole order. Null means not agreed, which is different from zero. */
+    val deliveryCharge: Double? = null,
+    val otherCharges: Double? = null,
+    /** The quote this order was made from. The quote may since have been deleted. */
+    val quoteId: Long? = null,
 )
 
 /** A shipment joined with the product it carries, for list screens. */
@@ -81,6 +90,64 @@ data class ShipmentDetails(
     @ColumnInfo(name = "productName") val productName: String,
     @ColumnInfo(name = "productSku") val productSku: String,
     @ColumnInfo(name = "productUnit") val productUnit: String,
+    /** Total of the shipment's receipts. Always zero for outbound shipments. */
+    @ColumnInfo(name = "receivedQuantity") val receivedQuantity: Int,
+)
+
+/** Goods that arrived against a purchase order. An order can arrive in several deliveries. */
+@Entity(
+    tableName = "shipment_receipts",
+    indices = [Index("shipmentId")],
+    foreignKeys = [
+        ForeignKey(
+            entity = Shipment::class,
+            parentColumns = ["id"],
+            childColumns = ["shipmentId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class ShipmentReceipt(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val shipmentId: Long,
+    val quantity: Int,
+    val receivedAt: Long,
+    val note: String = "",
+)
+
+enum class InvoiceStatus { OPEN, DISPUTED, PAID }
+
+/** A supplier's invoice for one purchase order. Amounts are in [currency] and exclude VAT. */
+@Entity(
+    tableName = "invoices",
+    indices = [Index("shipmentId"), Index(value = ["supplier", "number"], unique = true)],
+    foreignKeys = [
+        ForeignKey(
+            entity = Shipment::class,
+            parentColumns = ["id"],
+            childColumns = ["shipmentId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class Invoice(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val shipmentId: Long,
+    /** Copied from the order, so that one supplier can't bill the same invoice number twice. */
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val supplier: String,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val number: String,
+    val currency: String,
+    val quantity: Int,
+    val unitPrice: Double,
+    /** Charges billed on this invoice. Zero when it has none. */
+    val delivery: Double = 0.0,
+    val otherCharges: Double = 0.0,
+    val dueEpochDay: Long? = null,
+    val createdAt: Long,
+    val status: InvoiceStatus = InvoiceStatus.OPEN,
+    /** Why it is disputed, or why it was paid although it didn't match. */
+    val reason: String = "",
+    val paidAt: Long? = null,
 )
 
 /** Audit log of every change to a product's on-hand quantity. */

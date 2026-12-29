@@ -60,12 +60,36 @@ interface ProductDao {
 interface ShipmentDao {
     @Query(
         """
-        SELECT s.*, p.name AS productName, p.sku AS productSku, p.unit AS productUnit
+        SELECT s.*, p.name AS productName, p.sku AS productSku, p.unit AS productUnit,
+            (SELECT IFNULL(SUM(r.quantity), 0) FROM shipment_receipts r WHERE r.shipmentId = s.id) AS receivedQuantity
         FROM shipments s INNER JOIN products p ON p.id = s.productId
         ORDER BY s.createdAt DESC
         """
     )
     fun observeAllDetails(): Flow<List<ShipmentDetails>>
+
+    @Query(
+        """
+        SELECT s.*, p.name AS productName, p.sku AS productSku, p.unit AS productUnit,
+            (SELECT IFNULL(SUM(r.quantity), 0) FROM shipment_receipts r WHERE r.shipmentId = s.id) AS receivedQuantity
+        FROM shipments s INNER JOIN products p ON p.id = s.productId
+        WHERE s.id = :id
+        """
+    )
+    fun observeDetails(id: Long): Flow<ShipmentDetails?>
+
+    /** The live order made from a quote, if there is one. */
+    @Query("SELECT id FROM shipments WHERE quoteId = :quoteId AND status != 'CANCELLED' ORDER BY id LIMIT 1")
+    suspend fun findOrderForQuote(quoteId: Long): Long?
+
+    /** As [findOrderForQuote], for a comparison's chosen quote. Null while none is chosen or ordered. */
+    @Query(
+        """
+        SELECT s.id FROM shipments s INNER JOIN quote_comparisons c ON c.chosenQuoteId = s.quoteId
+        WHERE c.id = :comparisonId AND s.status != 'CANCELLED' ORDER BY s.id LIMIT 1
+        """
+    )
+    fun observeOrderForComparison(comparisonId: Long): Flow<Long?>
 
     @Query("SELECT * FROM shipments WHERE id = :id")
     suspend fun get(id: Long): Shipment?
@@ -137,4 +161,37 @@ interface QuoteDao {
 
     @Delete
     suspend fun deleteQuote(quote: Quote)
+}
+
+@Dao
+interface ReceiptDao {
+    @Query("SELECT * FROM shipment_receipts WHERE shipmentId = :shipmentId ORDER BY receivedAt DESC, id DESC")
+    fun observeForShipment(shipmentId: Long): Flow<List<ShipmentReceipt>>
+
+    @Query("SELECT IFNULL(SUM(quantity), 0) FROM shipment_receipts WHERE shipmentId = :shipmentId")
+    suspend fun totalReceived(shipmentId: Long): Int
+
+    @Insert
+    suspend fun insert(receipt: ShipmentReceipt): Long
+}
+
+@Dao
+interface InvoiceDao {
+    @Query("SELECT * FROM invoices ORDER BY createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<Invoice>>
+
+    @Query("SELECT * FROM invoices WHERE id = :id")
+    suspend fun get(id: Long): Invoice?
+
+    @Query("SELECT * FROM invoices WHERE shipmentId = :shipmentId ORDER BY id")
+    suspend fun forShipment(shipmentId: Long): List<Invoice>
+
+    @Insert
+    suspend fun insert(invoice: Invoice): Long
+
+    @Update
+    suspend fun update(invoice: Invoice)
+
+    @Delete
+    suspend fun delete(invoice: Invoice)
 }

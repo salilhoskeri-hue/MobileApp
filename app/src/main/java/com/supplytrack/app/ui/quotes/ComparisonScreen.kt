@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
 fun ComparisonScreen(
     onDone: () -> Unit,
     onEditQuote: (Long) -> Unit,
+    onOpenOrder: (Long) -> Unit,
     viewModel: ComparisonViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

@@ -53,6 +53,8 @@ import com.supplytrack.app.ui.common.formatDate
 @Composable
 fun ShipmentsScreen(
     onNewShipment: () -> Unit,
+    onOrderClick: (Long) -> Unit,
+    onOpenInvoices: () -> Unit,
     viewModel: ShipmentsViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

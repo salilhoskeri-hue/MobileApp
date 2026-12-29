@@ -16,11 +16,15 @@ class SupplyRepository(
     private val shipments = db.shipmentDao()
     private val movements = db.stockMovementDao()
     private val quotes = db.quoteDao()
+    private val receipts = db.receiptDao()
+    private val invoices = db.invoiceDao()
 
     val allSuppliers: Flow<List<Supplier>> = suppliers.observeAll()
     val allProducts: Flow<List<Product>> = products.observeAll()
     val allShipments: Flow<List<ShipmentDetails>> = shipments.observeAllDetails()
     val allComparisons: Flow<List<ComparisonDetails>> = quotes.observeAllDetails()
+
+    val allInvoices: Flow<List<Invoice>> = invoices.observeAll()
 
     fun product(id: Long): Flow<Product?> = products.observe(id)
     fun movementsFor(productId: Long): Flow<List<StockMovement>> = movements.observeForProduct(productId)
@@ -118,6 +122,20 @@ class SupplyRepository(
             shipments.update(shipment.copy(status = target, updatedAt = clock()))
         }
     }
+
+    // --- Purchase orders: agreed terms ---
+
+    fun shipment(id: Long): Flow<ShipmentDetails?> = shipments.observeDetails(id)
+
+    fun orderForComparison(comparisonId: Long): Flow<Long?> = shipments.observeOrderForComparison(comparisonId)
+
+    // --- Purchase orders: deliveries ---
+
+    fun receiptsFor(shipmentId: Long): Flow<List<ShipmentReceipt>> = receipts.observeForShipment(shipmentId)
+
+    // --- Invoices ---
+
+    suspend fun getInvoice(id: Long): Invoice? = invoices.get(id)
 
     // --- Quote comparisons ---
 

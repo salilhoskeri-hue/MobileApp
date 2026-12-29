@@ -48,6 +48,8 @@ fun DashboardScreen(
     onProductClick: (Long) -> Unit,
     onOpenInventory: () -> Unit,
     onOpenShipments: () -> Unit,
+    onOrderClick: (Long) -> Unit,
+    onOpenInvoices: () -> Unit,
     viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
