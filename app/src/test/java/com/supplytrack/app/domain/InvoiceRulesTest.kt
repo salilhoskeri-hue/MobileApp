@@ -157,13 +157,6 @@ class InvoiceRulesTest {
     }
 
     @Test
-    fun `a wrong price is a mismatch even before delivery`() {
-        val result = check(invoice(quantity = 120, price = 5.0), order(received = 0, status = ShipmentStatus.PENDING))
-        assertEquals(MISMATCH, result.outcome)
-        assertEquals(120, result.finding<Finding.NotReceived>().quantity)
-    }
-
-    @Test
     fun `a delivered order with nothing received is a mismatch`() {
         assertEquals(MISMATCH, check(invoice(), order(received = 0)).outcome)
     }
@@ -268,5 +261,13 @@ class InvoiceRulesTest {
         assertEquals(MISMATCH, reopened.outcome)
         assertEquals(110, reopened.finding<Finding.NotReceived>().quantity)
         assertEquals(MATCHED, check(paidCorrection, order(), invoice(id = 1)).outcome)
+    }
+
+    @Test
+    fun `a wrong price before delivery counts only the price difference`() {
+        val result = check(invoice(quantity = 40, price = 5.50), order(received = 0, price = 5.0, status = ShipmentStatus.PENDING))
+        assertEquals(MISMATCH, result.outcome)
+        assertEquals(20.0, result.overcharge, 1e-9)
+        assertTrue(Finding.AwaitingDelivery in result.findings)
     }
 }

@@ -102,9 +102,8 @@ object InvoiceRules {
         val delivery = checkCharge(InvoiceCharge.DELIVERY, order.deliveryCharge) { it.delivery }
         val other = checkCharge(InvoiceCharge.OTHER, order.otherCharges) { it.otherCharges }
 
-        val priceOrChargeMismatch = otherCurrency ||
-            (chargeFindings + listOfNotNull(priceFinding)).any { it.outcome == MatchOutcome.MISMATCH }
-        val awaiting = received == 0 && invoice.quantity > 0 && !priceOrChargeMismatch &&
+        // Goods still on their way are not an overcharge, even when the price is already wrong.
+        val awaiting = received == 0 && invoice.quantity > 0 &&
             (order.status == ShipmentStatus.PENDING || order.status == ShipmentStatus.IN_TRANSIT)
         val excess = invoice.quantity - billable
 

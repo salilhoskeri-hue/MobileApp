@@ -175,6 +175,7 @@ class AppWalkthroughTest {
         enterInvoice(number = "INV-200", quantity = "40", price = "5.50")
         compose.onNodeWithTag("save_invoice").performScrollTo().performClick()
         waitForText("Doesn't match")
+        compose.onNodeWithText("€20.00 too much.", substring = true).assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         waitForText("40 box from Test Fasteners Co")
         compose.onNodeWithContentDescription("Back").performClick()
