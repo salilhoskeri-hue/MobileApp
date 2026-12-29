@@ -245,9 +245,8 @@ private fun OrderDialog(
 
 @Composable
 private fun DraftSummary(draft: OrderDraft, offer: Offer, typed: Int?, unit: String) {
-    // Whether a price is agreed comes from the offer: a draft's price and currency can't be left empty.
-    val price = offer.unitPrice
-    val currency = offer.currency
+    val price = draft.unitPrice
+    val currency = draft.currency
     val money = { amount: Double? ->
         if (amount != null && currency != null) formatMoney(amount, currency) else "Not agreed"
     }
@@ -264,4 +263,10 @@ private fun DraftSummary(draft: OrderDraft, offer: Offer, typed: Int?, unit: Str
     Text("Delivery: ${money(draft.deliveryCharge)}")
     Text("Other charges: ${money(draft.otherCharges)}")
     Text("Expected: ${draft.expectedAt?.let(::formatDate) ?: "Not stated"}")
+    if (price != null && offer.source != OfferSource.CHOSEN_QUOTE) {
+        Text(
+            "Confirm this price with the supplier. Invoices are checked against it, and you can change it until the order ships.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
 }

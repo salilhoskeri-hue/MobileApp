@@ -126,7 +126,7 @@ class ReorderRulesTest {
         assertNull(s.usage)
         assertNull(s.offer)
         assertEquals(
-            "18 box on hand, reorder point 30. Too few sales yet to estimate use, so this is just enough to clear the alert.",
+            "18 box on hand, reorder point 30. Not enough sales history to estimate use, so this is just enough to clear the alert.",
             ReorderRules.reason(s),
         )
     }
@@ -156,7 +156,7 @@ class ReorderRulesTest {
         val s = suggestion(product(onHand = 0, reorderPoint = 0), shipments = listOf(committed(10)))
         assertEquals(10, s.needed)
         assertEquals(
-            "0 box on hand, 10 sold but not sent. Too few sales yet to estimate use, so this is just enough for what's sold.",
+            "0 box on hand, 10 sold but not sent. Not enough sales history to estimate use, so this is just enough for what's sold.",
             ReorderRules.reason(s),
         )
     }
@@ -361,8 +361,8 @@ class ReorderRulesTest {
     @Test
     fun `draft of an offer with no price has no usable price`() {
         val draft = ready(Offer(OfferSource.USUAL_SUPPLIER, "Acme", null, null), 5)
-        assertTrue(draft.unitPrice.isNaN())
-        assertEquals("", draft.currency)
+        assertNull(draft.unitPrice)
+        assertNull(draft.currency)
         assertNull(draft.deliveryCharge)
         assertNull(draft.expectedAt)
     }

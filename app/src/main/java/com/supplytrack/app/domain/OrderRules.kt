@@ -6,11 +6,11 @@ import com.supplytrack.app.data.ShipmentStatus
 import com.supplytrack.app.data.ShipmentType
 import java.util.concurrent.TimeUnit
 
-/** What a purchase order made from a quote says. Amounts are in [currency], the quote's own. */
+/** What a new purchase order says. Amounts are in [currency]. Null amounts are not agreed. */
 data class OrderDraft(
     val quantity: Int,
-    val unitPrice: Double,
-    val currency: String,
+    val unitPrice: Double?,
+    val currency: String?,
     val deliveryCharge: Double?,
     val otherCharges: Double?,
     val supplier: String,

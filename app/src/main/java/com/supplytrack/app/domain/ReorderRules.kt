@@ -131,9 +131,8 @@ object ReorderRules {
         return OrderFromQuote.Ready(
             OrderDraft(
                 quantity = units.toInt(),
-                // OrderDraft can't say "no price". NaN, unlike 0, can't pass for a real one.
-                unitPrice = offer.unitPrice ?: Double.NaN,
-                currency = offer.currency.orEmpty(),
+                unitPrice = offer.unitPrice,
+                currency = offer.currency,
                 deliveryCharge = offer.deliveryCharge.takeIf { chargesApply },
                 otherCharges = offer.otherCharges.takeIf { chargesApply },
                 supplier = offer.supplier,
@@ -157,7 +156,7 @@ object ReorderRules {
         val basis = when {
             usage != null -> "About ${expectedSales(usage)} $unit sell in $COVER_DAYS days, so this covers that" +
                 if (reorderPoint > 0) " and the reorder point of $reorderPoint." else "."
-            else -> "Too few sales yet to estimate use, so this is just enough " +
+            else -> "Not enough sales history to estimate use, so this is just enough " +
                 if (reorderPoint > 0) "to clear the alert." else "for what's sold."
         }
         val rounded = if (suggestion.quantity > suggestion.needed) {

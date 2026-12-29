@@ -30,18 +30,18 @@ class OrderRulesTest {
     fun `order keeps the quote's price for the units that must be bought`() {
         val order = draft(quote)
         assertEquals(120, order.quantity)
-        assertEquals(4.5, order.unitPrice, 1e-9)
+        assertEquals(4.5, order.unitPrice!!, 1e-9)
         assertEquals("EUR", order.currency)
         assertEquals("Acme", order.supplier)
         assertEquals(now + TimeUnit.DAYS.toMillis(14), order.expectedAt)
-        assertEquals(540.0, OrderRules.agreedTotal(order.quantity, order.unitPrice, null, null).goods, 1e-9)
+        assertEquals(540.0, OrderRules.agreedTotal(order.quantity, order.unitPrice!!, null, null).goods, 1e-9)
     }
 
     @Test
     fun `price stays in the quote's currency`() {
         val order = draft(quote.copy(currency = "USD", exchangeRate = 0.9))
         assertEquals("USD", order.currency)
-        assertEquals(4.5, order.unitPrice, 1e-9)
+        assertEquals(4.5, order.unitPrice!!, 1e-9)
         assertEquals(25.0, order.deliveryCharge!!, 1e-9)
     }
 

@@ -6,7 +6,10 @@ Built with Kotlin, Jetpack Compose (Material 3), Room and Navigation Compose. Al
 
 ## Features
 
-- **Dashboard**: shows inventory value, product count, low-stock alerts, and pending and in-transit shipments.
+- **Dashboard**: shows inventory value, product count, what to buy, unpaid invoices, and pending and in-transit shipments.
+- **What to buy**: suggests what to reorder, how much and from whom, and turns a suggestion into a purchase order.
+  - It counts goods already on order and sales not sent yet. With enough sales history it adds about 30 days of expected sales. Without it, it says so and suggests just enough to clear the low-stock alert.
+  - The supplier and price come from your chosen quote, else the cheapest complete quote, your last order, or the product's supplier.
 - **Inventory**: search by name, SKU, category or bin, and filter to low-stock items.
   - Each product has a reorder point, unit cost, warehouse location and supplier.
   - Stock changes only through **Receive** and **Issue** or through shipments. Every change is recorded in the product's stock history.

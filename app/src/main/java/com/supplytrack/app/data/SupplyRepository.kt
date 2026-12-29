@@ -225,9 +225,8 @@ class SupplyRepository(
                 partner = draft.supplier,
                 createdAt = now,
                 expectedAt = draft.expectedAt,
-                // From the offer, not the draft: an unknown price must be stored as null.
-                unitPrice = offer.unitPrice,
-                currency = offer.currency,
+                unitPrice = draft.unitPrice,
+                currency = draft.currency,
                 deliveryCharge = draft.deliveryCharge,
                 otherCharges = draft.otherCharges,
             )

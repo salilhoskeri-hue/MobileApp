@@ -50,7 +50,6 @@ import com.supplytrack.app.ui.reorder.buyText
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    onProductClick: (Long) -> Unit,
     onOpenInventory: () -> Unit,
     onOpenShipments: () -> Unit,
     onOrderClick: (Long) -> Unit,

@@ -124,7 +124,6 @@ fun SupplyTrackNavHost(navController: NavHostController = rememberNavController(
         ) {
             composable(Routes.DASHBOARD) {
                 DashboardScreen(
-                    onProductClick = { navController.navigate(Routes.product(it)) },
                     onOpenInventory = { navController.navigateTopLevel(Routes.INVENTORY) },
                     onOpenShipments = { navController.navigateTopLevel(Routes.SHIPMENTS) },
                     onOrderClick = { navController.navigate(Routes.order(it)) },
