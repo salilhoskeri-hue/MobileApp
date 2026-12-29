@@ -9,8 +9,8 @@ import com.supplytrack.app.data.ShipmentType
 
 /**
  * Shipment lifecycle: PENDING -> IN_TRANSIT -> DELIVERED, with cancellation allowed only
- * before the goods leave. Stock moves when goods physically leave (outbound dispatch)
- * or arrive (inbound delivery).
+ * before the goods leave. A status change moves stock only when an outbound shipment is
+ * dispatched. Inbound goods are added as each delivery is received, see [ReceiptRules].
  */
 object ShipmentRules {
 
@@ -25,9 +25,6 @@ object ShipmentRules {
     fun isActive(status: ShipmentStatus): Boolean = status == PENDING || status == IN_TRANSIT
 
     /** Change to on-hand stock caused by moving a shipment of [quantity] from [from] to [to]. */
-    fun stockDelta(type: ShipmentType, from: ShipmentStatus, to: ShipmentStatus, quantity: Int): Int = when {
-        type == ShipmentType.OUTBOUND && from == PENDING && to == IN_TRANSIT -> -quantity
-        type == ShipmentType.INBOUND && from == IN_TRANSIT && to == DELIVERED -> quantity
-        else -> 0
-    }
+    fun stockDelta(type: ShipmentType, from: ShipmentStatus, to: ShipmentStatus, quantity: Int): Int =
+        if (type == ShipmentType.OUTBOUND && from == PENDING && to == IN_TRANSIT) -quantity else 0
 }
