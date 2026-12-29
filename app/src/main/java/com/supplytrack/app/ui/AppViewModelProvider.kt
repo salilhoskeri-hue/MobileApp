@@ -20,6 +20,7 @@ import com.supplytrack.app.ui.quotes.ComparisonViewModel
 import com.supplytrack.app.ui.quotes.NewComparisonViewModel
 import com.supplytrack.app.ui.quotes.QuoteEditViewModel
 import com.supplytrack.app.ui.quotes.QuotesViewModel
+import com.supplytrack.app.ui.reorder.ReorderViewModel
 import com.supplytrack.app.ui.shipments.ShipmentEditViewModel
 import com.supplytrack.app.ui.shipments.ShipmentsViewModel
 import com.supplytrack.app.ui.suppliers.SupplierEditViewModel
@@ -38,6 +39,7 @@ object AppViewModelProvider {
         initializer { OrderInvoicesViewModel(createSavedStateHandle(), repository()) }
         initializer { InvoicesViewModel(repository()) }
         initializer { InvoiceViewModel(createSavedStateHandle(), repository()) }
+        initializer { ReorderViewModel(repository()) }
         initializer { QuotesViewModel(repository()) }
         initializer { NewComparisonViewModel(repository()) }
         initializer { ComparisonViewModel(createSavedStateHandle(), repository()) }
