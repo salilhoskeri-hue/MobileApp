@@ -204,7 +204,35 @@ class SupplyRepository(
         }
 
     /** Turns a suggestion into a pending purchase order for [quantity] units and returns its id. */
-    suspend fun orderSuggestion(suggestion: ReorderSuggestion, quantity: Int): Long = TODO()
+    suspend fun orderSuggestion(suggestion: ReorderSuggestion, quantity: Int): Long = db.withTransaction {
+        val product = products.get(suggestion.product.id) ?: throw SupplyException("Product no longer exists")
+        if (shipments.quantityOnOrder(product.id) != suggestion.position.onOrder) {
+            throw SupplyException("Orders for ${product.name} have changed. Check the suggestion again.")
+        }
+        val offer = suggestion.offer
+            ?: throw SupplyException("No supplier is known for ${product.name}. Add one before ordering.")
+        val now = clock()
+        val draft = when (val result = ReorderRules.draft(offer, quantity, now)) {
+            is OrderFromQuote.Ready -> result.draft
+            is OrderFromQuote.Refused -> throw SupplyException(result.message)
+        }
+        shipments.insert(
+            Shipment(
+                reference = "PO-%05d".format(shipments.nextId()),
+                type = ShipmentType.INBOUND,
+                productId = product.id,
+                quantity = draft.quantity,
+                partner = draft.supplier,
+                createdAt = now,
+                expectedAt = draft.expectedAt,
+                // From the offer, not the draft: an unknown price must be stored as null.
+                unitPrice = offer.unitPrice,
+                currency = offer.currency,
+                deliveryCharge = draft.deliveryCharge,
+                otherCharges = draft.otherCharges,
+            )
+        )
+    }
 
     // --- Purchase orders: deliveries ---
 
